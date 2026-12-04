@@ -35,6 +35,12 @@ def main():
     with open(forecast_file) as f:
         forecasts = json.load(f)
 
+    # Model used by scripts/forecast.py: the one selected during training
+    model_name = "SARIMA"
+    selection_file = Path("outputs/model_selection_results.json")
+    if selection_file.exists():
+        model_name = json.loads(selection_file.read_text()).get('best_model', model_name)
+
     st.subheader("📊 Available Forecasts")
 
     col1, col2, col3 = st.columns(3)
@@ -43,7 +49,7 @@ def main():
     with col2:
         st.metric("Forecast Horizons", ", ".join([f"{h}M" for h in sorted(forecasts.keys())]))
     with col3:
-        st.metric("Model", "SARIMAX+PCA")
+        st.metric("Model", model_name)
 
     st.markdown("---")
 
@@ -105,7 +111,7 @@ def main():
     ))
 
     fig.update_layout(
-        title=f"SARIMAX+PCA - {selected_horizon} Month Forecast",
+        title=f"{model_name} - {selected_horizon} Month Forecast",
         xaxis_title="Date",
         yaxis_title="Number of Arrivals",
         hovermode='x unified',
@@ -174,14 +180,16 @@ def main():
     - **Mean Expected Value**: {sum(forecast_values)/len(forecast_values):,.0f} arrivals
     - **Forecast Range**: {min(forecast_values):,.0f} to {max(forecast_values):,.0f}
     - **Confidence Level**: 95%
-    - **Model**: SARIMAX+PCA (best performing model)
-
-    The forecast is based on:
-    - Historical arrivals patterns
-    - Google Trends search signals (53 terms)
-    - Seasonal components
-    - PCA-reduced feature space (3 components)
+    - **Model**: {model_name} (best performing model)
     """)
+
+    basis = ["Historical arrivals patterns", "Seasonal components"]
+    if model_name != "SARIMA":
+        basis += [
+            "Google Trends search signals",
+            f"{model_name.split('+')[1]}-reduced feature space (3 components)",
+        ]
+    st.markdown("The forecast is based on:\n" + "\n".join(f"- {b}" for b in basis))
 
 
 if __name__ == "__main__":

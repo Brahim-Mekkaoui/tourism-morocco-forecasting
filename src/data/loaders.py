@@ -37,20 +37,31 @@ class MANARDataLoader:
 
     # Mapping of data types to Excel file names
     FILES_MAPPING = {
-        'arrivals_total': 'Arrivées_des_touristes.xlsx',
-        'arrivals_monthly_cumulative': 'Arrivées_des_touristes_mensuel_cumulé_en_nombre.xlsx',
-        'arrivals_by_country': 'Arrivées_des_touristes_par_pays.xlsx',
-        'arrivals_foreign_stay': 'Arrivés_de_touristes_étrangers_de_Séjour_TES.xlsx',
-        'hotel_capacity': 'Capacité_en_lits_des_hôtels_homologués.xlsx',
-        'tourist_flow_by_country': 'Flux_de_touristes_par_pays.xlsx',
-        'nights_monthly': 'Nuitées_touristique.xlsx',
-        'nights_annual': 'Nuitées_touristiques_Annuel.xlsx',
-        'nights_by_category': 'Nuitées_touristiques_par_catégorie.xlsx',
-        'nights_by_country': 'Nuitées_touristiques_par_pays.xlsx',
-        'receipts_total': 'Recettes_touristiques.xlsx',
-        'receipts_monthly_cumulative': 'Recettes_touristiques_mensuel_cumulé.xlsx',
-        'receipts_by_country': 'Recettes_touristiques_par_pays.xlsx',
+        'arrivals_annual': 'Arrivées des touristes.xlsx',
+        'arrivals_monthly_cumulative': 'Arrivées des touristes mensuel cumulé (en nombre).xlsx',
+        'arrivals_by_country': 'Arrivées des touristes par pays.xlsx',
+        'arrivals_foreign_stay': 'Arrivés de touristes étrangers de Séjour (TES).xlsx',
+        'hotel_capacity': 'Capacité en lits des hôtels homologués.xlsx',
+        'tourist_flow_by_country': 'Flux de touristes par pays.xlsx',
+        'nights_monthly': 'Nuitées touristique.xlsx',
+        'nights_annual': 'Nuitées touristiques (Annuel).xlsx',
+        'nights_by_category': 'Nuitées touristiques par catégorie.xlsx',
+        'nights_by_country': 'Nuitées touristiques par pays.xlsx',
+        'receipts_total': 'Recettes touristiques.xlsx',
+        'receipts_monthly_cumulative': 'Recettes touristiques (mensuel cumulé).xlsx',
+        'receipts_by_country': 'Recettes touristiques par pays.xlsx',
     }
+
+    # Monthly files published as year-to-date cumulative totals
+    CUMULATIVE_TYPES = {
+        'arrivals_monthly_cumulative',
+        'arrivals_foreign_stay',
+        'nights_monthly',
+        'receipts_monthly_cumulative',
+    }
+
+    # Row of 'arrivals_monthly_cumulative' used as the forecasting target
+    ARRIVALS_TOTAL_ROW = 'Total arrivées des touristes'
 
     def __init__(self, data_path: Optional[str] = None):
         """
@@ -65,16 +76,25 @@ class MANARDataLoader:
             data_path = config.get('data.manar_path', 'data/manar')
 
         self.data_path = Path(data_path)
+        if not self.data_path.is_absolute():
+            # Resolve relative to project root so it works from any working directory
+            self.data_path = Path(__file__).resolve().parents[2] / self.data_path
         logger.info(f"Initialized MANARDataLoader with path: {self.data_path}")
 
-    def load_arrivals(self) -> pd.DataFrame:
+    def load_arrivals(self) -> pd.Series:
         """
-        Load total tourist arrivals data.
+        Load monthly total tourist arrivals.
+
+        MANAR publishes monthly arrivals as year-to-date cumulative totals;
+        they are converted to monthly values.
 
         Returns:
-            DataFrame with tourist arrivals data
+            Monthly Series of total arrivals with a DatetimeIndex
         """
-        return self._load_file('arrivals_total')
+        monthly = self.decumulate(self._load_file('arrivals_monthly_cumulative'))
+        arrivals = monthly[self.ARRIVALS_TOTAL_ROW].dropna().asfreq('MS')
+        arrivals.name = 'arrivals'
+        return arrivals
 
     def load_arrivals_by_country(self) -> pd.DataFrame:
         """Load arrivals broken down by country."""
@@ -114,22 +134,71 @@ class MANARDataLoader:
         data = {}
         for data_type in self.FILES_MAPPING.keys():
             try:
-                data[data_type] = self._load_file(data_type)
+                df = self._load_file(data_type)
+                if data_type in self.CUMULATIVE_TYPES:
+                    df = self.decumulate(df)
+                    data_type = data_type.replace('_cumulative', '')
+                data[data_type] = df
             except Exception as e:
                 logger.warning(f"Failed to load {data_type}: {e}")
 
+        # Forecasting target: monthly total arrivals
+        if 'arrivals_monthly' in data:
+            arrivals = data['arrivals_monthly'][self.ARRIVALS_TOTAL_ROW].dropna().asfreq('MS')
+            arrivals.name = 'arrivals'
+            data['arrivals_total'] = arrivals
+
         logger.info(f"Loaded {len(data)} datasets from MANAR")
         return data
+
+    @staticmethod
+    def decumulate(df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Convert year-to-date cumulative monthly values to monthly values.
+
+        Missing months inside a year are linearly interpolated on the
+        cumulative series before differencing.
+
+        Args:
+            df: Monthly DataFrame of year-to-date cumulative values
+
+        Returns:
+            DataFrame of monthly values
+        """
+        # Restore months missing from the file so they get interpolated
+        df = df.asfreq('MS')
+
+        parts = []
+        for _, year_df in df.groupby(df.index.year):
+            cumulative = year_df.interpolate(method='linear', limit_area='inside')
+            monthly = cumulative.diff()
+            if year_df.index[0].month == 1:
+                monthly.iloc[0] = cumulative.iloc[0]
+            parts.append(monthly)
+        return pd.concat(parts).dropna(how='all')
+
+    @staticmethod
+    def _parse_period(label) -> pd.Timestamp:
+        """Parse a MANAR period header ('2020M01' or 2020.0) to a timestamp."""
+        text = str(label).strip()
+        if 'M' in text:
+            year, month = text.split('M')
+            return pd.Timestamp(year=int(year), month=int(month), day=1)
+        return pd.Timestamp(year=int(float(text)), month=1, day=1)
 
     def _load_file(self, data_type: str) -> pd.DataFrame:
         """
         Load a specific Excel file.
 
+        MANAR files are laid out wide: one row per series and one column
+        per period, with the period header on the first non-empty row.
+        They are reshaped to one row per period.
+
         Args:
             data_type: Type of data to load (key in FILES_MAPPING)
 
         Returns:
-            Loaded DataFrame
+            DataFrame with a DatetimeIndex ('date') and one column per series
 
         Raises:
             ValueError: If data_type not recognized
@@ -147,7 +216,23 @@ class MANARDataLoader:
         logger.info(f"Loading {data_type} from {filename}")
 
         try:
-            df = pd.read_excel(filepath)
+            raw = pd.read_excel(filepath, header=None)
+
+            # Header row: first row with period labels
+            header_idx = raw.iloc[:, 1:].notna().any(axis=1).idxmax()
+            periods = [self._parse_period(p) for p in raw.iloc[header_idx, 1:]]
+
+            body = raw.iloc[header_idx + 1:]
+            labels = body.iloc[:, 0].astype(str).str.strip()
+            values = body.iloc[:, 1:].apply(pd.to_numeric, errors='coerce')
+            values.index = labels
+            values.columns = pd.DatetimeIndex(periods, name='date')
+
+            df = values.T.dropna(how='all', axis=0).dropna(how='all', axis=1)
+            df = df.loc[:, ~df.columns.duplicated()]
+            df.columns.name = None
+            df = df.sort_index()
+
             logger.info(f"Successfully loaded {data_type}: {df.shape}")
             return df
         except Exception as e:
@@ -179,20 +264,27 @@ class GoogleTrendsLoader:
     Implements retry logic and rate limiting.
     """
 
+    # Google Trends accepts at most 5 keywords per request
+    BATCH_SIZE = 5
+
     def __init__(self):
         """Initialize Google Trends loader."""
         from pytrends.request import TrendReq
 
         config = get_config()
+        self.config = config
+        # pytrends' built-in retries use an argument removed in urllib3 2,
+        # so retries are handled in load_term_data instead
         self.pytrends = TrendReq(
             hl=config.get('google_trends.api.language', 'all'),
             tz=0,  # UTC
             timeout=(self._get_timeout(), self._get_timeout()),
-            retries=config.get('google_trends.api.retry_attempts', 3),
-            backoff_factor=1.0,
         )
 
-        self.config = config
+        cache_dir = Path(config.get('data.cache_path', 'cache'))
+        if not cache_dir.is_absolute():
+            cache_dir = Path(__file__).resolve().parents[2] / cache_dir
+        self.cache_file = cache_dir / 'google_trends.csv'
         self.logger = logger
 
     def _get_timeout(self) -> int:
@@ -208,10 +300,10 @@ class GoogleTrendsLoader:
         gprop: str = ''
     ) -> pd.DataFrame:
         """
-        Fetch Google Trends data for specified keywords.
+        Fetch Google Trends data for up to 5 keywords.
 
         Args:
-            keywords: List of search terms
+            keywords: List of search terms (at most 5)
             timeframe: Timeframe string (e.g., '2020-01-01 2026-07-31')
             geo: Geographic region code
             cat: Category code
@@ -220,52 +312,78 @@ class GoogleTrendsLoader:
         Returns:
             DataFrame with interest over time
         """
+        import time
+
         if not timeframe:
             timeframe = self.config.get('google_trends.api.timeframe')
 
-        try:
-            self.logger.info(f"Fetching Google Trends data for {len(keywords)} keywords")
+        attempts = self.config.get('google_trends.api.retry_attempts', 3)
+        delay = self.config.get('google_trends.api.retry_delay', 2)
 
-            self.pytrends.build_payload(
-                keywords=keywords,
-                timeframe=timeframe,
-                geo=geo,
-                cat=cat,
-                gprop=gprop
-            )
+        for attempt in range(1, attempts + 1):
+            try:
+                self.pytrends.build_payload(
+                    kw_list=keywords,
+                    timeframe=timeframe,
+                    geo=geo,
+                    cat=cat,
+                    gprop=gprop
+                )
+                df = self.pytrends.interest_over_time()
 
-            df = self.pytrends.interest_over_time()
+                # Remove 'isPartial' column if present
+                if 'isPartial' in df.columns:
+                    df = df.drop('isPartial', axis=1)
+                return df
 
-            # Remove 'isPartial' column if present
-            if 'isPartial' in df.columns:
-                df = df.drop('isPartial', axis=1)
-
-            self.logger.info(f"Retrieved {len(df)} time periods for {len(keywords)} keywords")
-            return df
-
-        except Exception as e:
-            self.logger.error(f"Error fetching Google Trends data: {e}")
-            raise
+            except Exception as e:
+                self.logger.warning(
+                    f"Google Trends request failed ({attempt}/{attempts}) for {keywords}: {e}"
+                )
+                if attempt == attempts:
+                    raise
+                time.sleep(delay * 2 ** attempt)
 
     def load_all_terms(self) -> pd.DataFrame:
         """
         Load Google Trends data for all configured search terms.
 
+        Terms are fetched in batches of 5; each batch is scaled 0-100
+        independently by Google. Results are cached to disk and the cache
+        is used when the API is unavailable.
+
         Returns:
             Combined DataFrame with all terms data
         """
+        import time
+
         config = get_config()
-        terms = config.get_terms_flat_list()
+        terms = list(dict.fromkeys(config.get_terms_flat_list()))
+        geo = config.get('google_trends.api.geo', 'MA')
+        timeframe = config.get('google_trends.api.timeframe')
 
         self.logger.info(f"Loading Google Trends data for {len(terms)} multilingual terms")
 
-        timeframe = config.get('google_trends.api.timeframe')
+        try:
+            batches = []
+            for i in range(0, len(terms), self.BATCH_SIZE):
+                batch = terms[i:i + self.BATCH_SIZE]
+                self.logger.info(f"Fetching Google Trends batch {i // self.BATCH_SIZE + 1}: {batch}")
+                batches.append(self.load_term_data(batch, timeframe=timeframe, geo=geo))
+                time.sleep(1)
 
-        return self.load_term_data(
-            keywords=terms,
-            timeframe=timeframe,
-            geo='MA'  # Morocco
-        )
+            df = pd.concat(batches, axis=1)
+            df.index.name = 'date'
+            ensure_directory(str(self.cache_file.parent))
+            df.to_csv(self.cache_file)
+            self.logger.info(f"Retrieved {df.shape[1]} terms over {len(df)} periods (cached)")
+            return df
+
+        except Exception as e:
+            if self.cache_file.exists():
+                self.logger.warning(f"Google Trends API unavailable ({e}); using cache {self.cache_file}")
+                return pd.read_csv(self.cache_file, index_col='date', parse_dates=True)
+            raise
 
 
 class DataLoader:

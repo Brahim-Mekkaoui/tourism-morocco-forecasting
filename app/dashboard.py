@@ -60,8 +60,9 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
 def load_data():
-    """Load data from files."""
+    """Load data from files (cached for an hour to avoid Google Trends rate limits)."""
     try:
         data_loader = DataLoader()
         manar_data, google_trends = data_loader.load_all_data()

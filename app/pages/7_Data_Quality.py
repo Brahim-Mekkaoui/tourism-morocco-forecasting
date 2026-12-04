@@ -64,7 +64,7 @@ def main():
 
     with col2:
         # Check for duplicates
-        dup_count = arrivals.duplicated().sum()
+        dup_count = arrivals.index.duplicated().sum()
         if dup_count == 0:
             st.success("✓ No Duplicates")
             checks_passed += 1
@@ -133,7 +133,7 @@ def main():
             f"{len(arrivals)}",
             f"{arrivals.index.min().strftime('%Y-%m-%d')} to {arrivals.index.max().strftime('%Y-%m-%d')}",
             f"{arrivals.isnull().sum()}",
-            f"{arrivals.duplicated().sum()}",
+            f"{arrivals.index.duplicated().sum()}",
             f"{arrivals.min():,.2f}",
             f"{arrivals.max():,.2f}",
             f"{arrivals.mean():,.2f}",
@@ -202,7 +202,7 @@ def main():
     st.subheader("📅 Data Quality Timeline")
 
     # Check null values over time
-    arrivals_by_month = arrivals.resample('M').apply(lambda x: x.isnull().sum())
+    arrivals_by_month = arrivals.resample('MS').apply(lambda x: x.isnull().sum())
 
     fig = go.Figure()
     fig.add_trace(go.Scatter(
@@ -230,8 +230,8 @@ def main():
     if arrivals.isnull().sum() > 0:
         recommendations.append(f"• {arrivals.isnull().sum()} missing values detected - consider imputation")
 
-    if arrivals.duplicated().sum() > 0:
-        recommendations.append(f"• {arrivals.duplicated().sum()} duplicate records found")
+    if arrivals.index.duplicated().sum() > 0:
+        recommendations.append(f"• {arrivals.index.duplicated().sum()} duplicate records found")
 
     # Check for outliers using IQR
     Q1 = arrivals.quantile(0.25)

@@ -39,6 +39,7 @@ class FeatureEngineer:
         self.config = get_config()
         self.logger = logger
         self.scaler = StandardScaler()
+        self.pls_scaler = StandardScaler()
         self.pca = None
         self.pls = None
         self.scaled_data = None
@@ -46,7 +47,8 @@ class FeatureEngineer:
     def scale_features(
         self,
         X: pd.DataFrame,
-        fit: bool = True
+        fit: bool = True,
+        scaler: Optional[StandardScaler] = None
     ) -> pd.DataFrame:
         """
         Scale features using StandardScaler.
@@ -54,16 +56,20 @@ class FeatureEngineer:
         Args:
             X: Input features DataFrame
             fit: Whether to fit scaler (True for training)
+            scaler: Scaler to use (default: the PCA input scaler)
 
         Returns:
             Scaled DataFrame
         """
         self.logger.info(f"Scaling features: fit={fit}")
 
+        if scaler is None:
+            scaler = self.scaler
+
         if fit:
-            X_scaled = self.scaler.fit_transform(X)
+            X_scaled = scaler.fit_transform(X)
         else:
-            X_scaled = self.scaler.transform(X)
+            X_scaled = scaler.transform(X)
 
         X_scaled_df = pd.DataFrame(
             X_scaled,
@@ -155,17 +161,14 @@ class FeatureEngineer:
 
         self.logger.info(f"Applying PLS with {n_components} components")
 
-        # Scale features first
-        X_scaled = self.scale_features(X, fit=fit)
+        # Scale features first (separate scaler so the PCA scaler is kept)
+        X_scaled = self.scale_features(X, fit=fit, scaler=self.pls_scaler)
 
         # Scale target
         y_scaled = (y - y.mean()) / y.std() if fit else y
 
         if fit:
-            self.pls = PLSRegression(
-                n_components=n_components,
-                random_state=self.config.get('features.dimensionality_reduction.pls.random_state', 42)
-            )
+            self.pls = PLSRegression(n_components=n_components)
             self.pls.fit(X_scaled, y_scaled.values.reshape(-1, 1))
             X_pls = self.pls.transform(X_scaled)
         else:
@@ -269,6 +272,7 @@ class FeatureEngineer:
 
         if self.pls is not None:
             save_joblib(self.pls, f'{save_dir}/pls_model.joblib')
+            save_joblib(self.pls_scaler, f'{save_dir}/pls_scaler.joblib')
 
         self.logger.info("Transformers saved successfully")
 
@@ -288,6 +292,7 @@ class FeatureEngineer:
             self.scaler = load_joblib(f'{load_dir}/scaler.joblib')
             self.pca = load_joblib(f'{load_dir}/pca_model.joblib')
             self.pls = load_joblib(f'{load_dir}/pls_model.joblib')
+            self.pls_scaler = load_joblib(f'{load_dir}/pls_scaler.joblib')
             self.logger.info("Transformers loaded successfully")
         except Exception as e:
             self.logger.error(f"Error loading transformers: {e}")

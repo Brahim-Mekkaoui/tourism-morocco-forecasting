@@ -90,7 +90,7 @@ class SARIMAModel:
 
             # Fit model
             fit_kwargs = {
-                'method_kwargs': {'maxiter': 200},
+                'maxiter': 200,
                 'disp': False
             }
             fit_kwargs.update(kwargs)
@@ -101,7 +101,6 @@ class SARIMAModel:
             diagnostics = {
                 'aic': self.results.aic,
                 'bic': self.results.bic,
-                'sses': self.results.sses,
                 'sse': self.results.sse,
             }
 
@@ -146,7 +145,7 @@ class SARIMAModel:
             ci_lower = forecast['mean_ci_lower']
             ci_upper = forecast['mean_ci_upper']
 
-            self.logger.info(f"Forecast generated: {forecast_values[-1]:.2f} (last value)")
+            self.logger.info(f"Forecast generated: {forecast_values.iloc[-1]:.2f} (last value)")
 
             # Create confidence interval DataFrame
             ci_df = pd.DataFrame({

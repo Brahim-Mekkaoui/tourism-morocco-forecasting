@@ -74,8 +74,8 @@ models:
     seasonal_order: [1, 1, 1, 12]
     method: "lbfgs"
     disp: False
-    enforce_stationarity: False
-    enforce_invertibility: False
+    enforce_stationarity: True
+    enforce_invertibility: True
 
   # Training Configuration
   train_test_split: 0.8

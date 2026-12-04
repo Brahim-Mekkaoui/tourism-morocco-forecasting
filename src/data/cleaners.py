@@ -55,8 +55,14 @@ class DataCleaner:
 
         df = df.copy()
 
+        # Clean a single series as a one-column frame
+        is_series = isinstance(df, pd.Series)
+        if is_series:
+            df = df.to_frame()
+
         # Try to identify and parse date column
-        df = self._parse_date_column(df)
+        if not isinstance(df.index, pd.DatetimeIndex):
+            df = self._parse_date_column(df)
 
         # Sort by date
         if hasattr(df.index, 'name') and 'date' in str(df.index.name).lower():
@@ -71,6 +77,8 @@ class DataCleaner:
         df = self._handle_outliers(df, method='zscore')
 
         self.logger.info(f"Cleaned {data_type}: {df.shape}")
+        if is_series:
+            return df.iloc[:, 0]
         return df
 
     def clean_google_trends_data(self, df: pd.DataFrame) -> pd.DataFrame:
@@ -98,7 +106,7 @@ class DataCleaner:
             df.index = pd.to_datetime(df.index)
 
         # Handle missing values with forward fill
-        df = df.fillna(method='ffill').fillna(method='bfill')
+        df = df.ffill().bfill()
 
         # Normalize if necessary (Google Trends is already 0-100)
         # Just ensure numeric types
@@ -173,9 +181,9 @@ class DataCleaner:
             )
 
         if method == 'forward_fill':
-            df = df.fillna(method='ffill').fillna(method='bfill')
+            df = df.ffill().bfill()
         elif method == 'backward_fill':
-            df = df.fillna(method='bfill').fillna(method='ffill')
+            df = df.bfill().ffill()
         elif method == 'interpolate':
             df = df.interpolate(method='linear', limit_direction='both')
         elif method == 'drop':

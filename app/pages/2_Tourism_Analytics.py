@@ -48,6 +48,11 @@ def main():
         st.error(f"Data for {selected_metric} not available")
         return
 
+    # Datasets with several series (countries, categories...): pick one
+    if isinstance(data, pd.DataFrame):
+        selected_series = st.sidebar.selectbox("Select Series", list(data.columns))
+        data = data[selected_series].dropna()
+
     # Main content
     col1, col2 = st.columns([2, 1])
 

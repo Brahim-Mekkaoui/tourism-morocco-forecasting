@@ -88,24 +88,28 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
 
     ensure_directory(output_dir)
 
-    # Load trained models
+    # Load the model chosen during training (falls back to SARIMA)
     logger.info("\nLoading trained models...")
+    model_files = {
+        "SARIMA": ("models/sarima_model.joblib", None),
+        "SARIMAX+PCA": ("models/sarimax_pca_model.joblib", 'pca'),
+        "SARIMAX+PLS": ("models/sarimax_pls_model.joblib", 'pls'),
+    }
+    model_name = "SARIMA"
+    selection_file = Path(output_dir) / "model_selection_results.json"
+    if selection_file.exists():
+        model_name = json.loads(selection_file.read_text()).get('best_model', model_name)
+
     try:
-        # Try to load SARIMAX+PCA (best model)
-        best_model = SARIMAXModel(model_type='pca')
-        best_model.load("models/sarimax_pca_model.joblib")
-        model_name = "SARIMAX+PCA"
+        path, model_type = model_files[model_name]
+        if model_type is None:
+            best_model = SARIMAModel.load(path)
+        else:
+            best_model = SARIMAXModel.load(path, model_type=model_type)
         logger.info(f"✓ Loaded {model_name}")
     except Exception as e:
-        logger.warning(f"Could not load SARIMAX+PCA: {e}")
-        try:
-            best_model = SARIMAModel()
-            best_model.load("models/sarima_model.joblib")
-            model_name = "SARIMA"
-            logger.info(f"✓ Loaded {model_name}")
-        except Exception as e:
-            logger.error(f"Could not load any model: {e}")
-            return False
+        logger.error(f"Could not load {model_name}: {e}")
+        return False
 
     # Load feature transformers for SARIMAX
     feature_engineer = FeatureEngineer()
@@ -115,6 +119,18 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
     except Exception as e:
         logger.warning(f"Could not load feature transformers: {e}")
 
+    # Exogenous features for SARIMAX models
+    X_hist = None
+    if model_type is not None:
+        X_hist, _ = feature_engineer.apply_pca(X_gt, fit=False)
+        if model_type == 'pls':
+            X_hist, _ = feature_engineer.apply_pls(X_hist, None, fit=False)
+
+    # Models were fitted on the training window only: re-apply the fitted
+    # parameters to the full history so forecasts start after the latest month
+    best_model.results = best_model.results.apply(endog=y, exog=X_hist)
+    logger.info(f"Forecast origin: {y.index[-1]:%Y-%m}")
+
     # Generate forecasts for each horizon
     results = {}
 
@@ -122,15 +138,12 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
         logger.info(f"\nGenerating {horizon}-month forecast...")
 
         try:
-            if model_name == "SARIMAX+PCA":
-                # Need exogenous features
-                X_pca, _ = feature_engineer.apply_pca(X_gt, fit=False)
-
+            if X_hist is not None:
                 # Use last available exogenous features
                 X_future = pd.DataFrame(
-                    np.repeat(X_pca.iloc[-1:].values, horizon, axis=0),
-                    index=pd.date_range(start=X_pca.index[-1] + pd.DateOffset(months=1), periods=horizon, freq='MS'),
-                    columns=X_pca.columns
+                    np.repeat(X_hist.iloc[-1:].values, horizon, axis=0),
+                    index=pd.date_range(start=X_hist.index[-1] + pd.DateOffset(months=1), periods=horizon, freq='MS'),
+                    columns=X_hist.columns
                 )
 
                 forecast, conf_int = best_model.forecast(steps=horizon, exog_future=X_future)
@@ -141,8 +154,8 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
             # Store results
             results[horizon] = {
                 'forecast': forecast.values.flatten().tolist(),
-                'lower_ci': conf_int[:, 0].flatten().tolist(),
-                'upper_ci': conf_int[:, 1].flatten().tolist(),
+                'lower_ci': conf_int['lower'].tolist(),
+                'upper_ci': conf_int['upper'].tolist(),
                 'index': forecast.index.strftime('%Y-%m-%d').tolist()
             }
 

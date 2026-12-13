@@ -1,0 +1,21 @@
+# Development dependencies (not needed to run the dashboard)
+-r requirements.txt
+
+# Testing
+pytest>=9.1.1
+pytest-cov>=7.1.0
+
+# Code Quality
+black>=26.10.1
+flake8>=7.4.1
+isort>=9.0.2
+
+# Development
+ipython>=9.17.1
+jupyter>=1.0.0
+
+# Optional: Advanced Forecasting (Future)
+# pmdarima>=2.0.0
+# prophet>=1.1.0
+# lightgbm>=4.0.0
+# xgboost>=2.0.0

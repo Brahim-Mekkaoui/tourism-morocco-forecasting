@@ -269,23 +269,33 @@ class GoogleTrendsLoader:
 
     def __init__(self):
         """Initialize Google Trends loader."""
-        from pytrends.request import TrendReq
-
         config = get_config()
         self.config = config
-        # pytrends' built-in retries use an argument removed in urllib3 2,
-        # so retries are handled in load_term_data instead
-        self.pytrends = TrendReq(
-            hl=config.get('google_trends.api.language', 'all'),
-            tz=0,  # UTC
-            timeout=(self._get_timeout(), self._get_timeout()),
-        )
+        # Created on first API call: TrendReq() contacts Google on creation,
+        # which must not break loading when the cache is used or Google is
+        # unreachable (e.g. rate-limited on Streamlit Community Cloud)
+        self._pytrends = None
 
         cache_dir = Path(config.get('data.cache_path', 'cache'))
         if not cache_dir.is_absolute():
             cache_dir = Path(__file__).resolve().parents[2] / cache_dir
         self.cache_file = cache_dir / 'google_trends.csv'
         self.logger = logger
+
+    @property
+    def pytrends(self):
+        """pytrends client, created lazily."""
+        if self._pytrends is None:
+            from pytrends.request import TrendReq
+
+            # pytrends' built-in retries use an argument removed in urllib3 2,
+            # so retries are handled in load_term_data instead
+            self._pytrends = TrendReq(
+                hl=self.config.get('google_trends.api.language', 'all'),
+                tz=0,  # UTC
+                timeout=(self._get_timeout(), self._get_timeout()),
+            )
+        return self._pytrends
 
     def _get_timeout(self) -> int:
         """Get timeout from config."""
@@ -363,6 +373,12 @@ class GoogleTrendsLoader:
         timeframe = config.get('google_trends.api.timeframe')
 
         self.logger.info(f"Loading Google Trends data for {len(terms)} multilingual terms")
+
+        # On hosted deployments (e.g. Streamlit Community Cloud) Google Trends
+        # often rate-limits shared IPs, so a committed cache is used first.
+        if self.config.get('google_trends.prefer_cache', False) and self.cache_file.exists():
+            self.logger.info(f"Using cached Google Trends data from {self.cache_file}")
+            return pd.read_csv(self.cache_file, index_col='date', parse_dates=True)
 
         try:
             batches = []

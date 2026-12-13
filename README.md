@@ -168,6 +168,20 @@ Opens Streamlit dashboard with 7 pages:
 - Crisis Analysis (COVID-19, earthquakes)
 - Data Quality (validation report)
 
+## Deploy on Streamlit Community Cloud
+
+The dashboard runs on [Streamlit Community Cloud](https://share.streamlit.io) straight from this repository.
+
+1. Make sure the data the dashboard reads is committed:
+   - `data/manar/*.xlsx` (MANAR files)
+   - `cache/google_trends.csv` (Google Trends cache; Google often rate-limits Streamlit Cloud, so the app reads this file first, see `google_trends.prefer_cache` in `config/config.yaml`)
+   - `outputs/forecasts.json`, `outputs/model_selection_results.json`, `outputs/model_evaluation.json` (produced by `python scripts/run_pipeline.py`, needed by the Forecasts and Model Performance pages)
+2. Sign in at https://share.streamlit.io with GitHub and click **Create app** → **Deploy a public app from GitHub**.
+3. Repository `Brahim-Mekkaoui/tourism-morocco-forecasting`, branch `main`, main file path `app/dashboard.py`.
+4. In **Advanced settings**, choose Python **3.12**, then click **Deploy**.
+
+Only `requirements.txt` (runtime dependencies) is installed on the Cloud. Development tools are in `requirements-dev.txt`.
+
 ## Model Performance
 
 Expected results on test set (2024-2026):

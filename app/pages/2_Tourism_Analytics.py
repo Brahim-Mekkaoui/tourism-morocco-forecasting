@@ -16,6 +16,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import ensure_data_loaded
+
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -29,8 +31,7 @@ def main():
     st.markdown("Historical trends and patterns in Moroccan tourism")
 
     # Load data
-    if 'manar_data' not in st.session_state:
-        st.error("Data not loaded. Please reload the main dashboard.")
+    if not ensure_data_loaded():
         return
 
     manar_data = st.session_state.manar_data

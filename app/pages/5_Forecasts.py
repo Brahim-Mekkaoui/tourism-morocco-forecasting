@@ -15,6 +15,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import OUTPUTS_DIR
+
 
 def main():
     """Main page content."""
@@ -24,7 +26,7 @@ def main():
     st.markdown("Multi-horizon predictions with confidence intervals")
 
     # Check if forecasts exist
-    forecast_file = Path("outputs/forecasts.json")
+    forecast_file = OUTPUTS_DIR / "forecasts.json"
 
     if not forecast_file.exists():
         st.warning("Forecasts not generated yet. Please run scripts/forecast.py first.")
@@ -37,7 +39,7 @@ def main():
 
     # Model used by scripts/forecast.py: the one selected during training
     model_name = "SARIMA"
-    selection_file = Path("outputs/model_selection_results.json")
+    selection_file = OUTPUTS_DIR / "model_selection_results.json"
     if selection_file.exists():
         model_name = json.loads(selection_file.read_text()).get('best_model', model_name)
 

@@ -15,6 +15,8 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import ensure_data_loaded
+
 from src.data.validators import DataValidator
 from src.logger import get_logger
 
@@ -29,8 +31,7 @@ def main():
     st.markdown("Data validation and quality assurance reports")
 
     # Load data
-    if 'manar_data' not in st.session_state or 'google_trends' not in st.session_state:
-        st.error("Data not loaded.")
+    if not ensure_data_loaded():
         return
 
     manar_data = st.session_state.manar_data

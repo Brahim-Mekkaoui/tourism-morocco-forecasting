@@ -12,7 +12,7 @@ Orchestrates the complete training workflow:
 7. Save models and results
 
 Usage:
-    python scripts/train.py
+    python -m scripts.train
 
 Author: MEKKAOUI Brahim
 """
@@ -140,7 +140,7 @@ def engineer_features(gt_data: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame
     # Initialize feature engineer
     feature_engineer = FeatureEngineer()
 
-    logger.info("Applying PCA (53 terms → 3 components)...")
+    logger.info("Applying PCA (53 terms -> 3 components)...")
     gt_pca, pca_model = feature_engineer.apply_pca(gt_data, fit=True)
     logger.info(f"PCA features shape: {gt_pca.shape}")
 
@@ -152,7 +152,7 @@ def engineer_features(gt_data: pd.DataFrame) -> Tuple[pd.DataFrame, pd.DataFrame
 
 def train_models(
     y: pd.Series,
-    X_pca: pd.DataFrame,
+    X_gt: pd.DataFrame,
     feature_engineer: FeatureEngineer
 ) -> Tuple[Dict, ModelSelector]:
     """
@@ -160,7 +160,7 @@ def train_models(
 
     Args:
         y: Target variable (arrivals)
-        X_pca: PCA features
+        X_gt: raw Google Trends terms (PCA and PLS are fitted on the train part only)
         feature_engineer: Feature engineer instance
 
     Returns:
@@ -176,11 +176,19 @@ def train_models(
     # Split data
     train_size = config.get('models.train_test_split', 0.8)
     y_train, y_test = time_series_split(y.to_frame(), train_size)
-    X_train = X_pca.loc[y_train.index]
-    X_test = X_pca.loc[y_test.index]
+    X_train = X_gt.loc[y_train.index]
+    X_test = X_gt.loc[y_test.index]
 
     y_train = y_train.iloc[:, 0]
     y_test = y_test.iloc[:, 0]
+
+    # PCA: fitted on the training period only, then applied to the test period
+    X_train_pca, _ = feature_engineer.apply_pca(X_train, fit=True)
+    X_test_pca, _ = feature_engineer.apply_pca(X_test, fit=False)
+
+    # PLS: fitted on the raw terms and the training target only (no PCA first)
+    X_train_pls, _ = feature_engineer.apply_pls(X_train, y_train, fit=True)
+    X_test_pls, _ = feature_engineer.apply_pls(X_test, y_test, fit=False)
 
     logger.info(f"Train set: {len(y_train)} observations")
     logger.info(f"Test set: {len(y_test)} observations")
@@ -212,10 +220,10 @@ def train_models(
     logger.info("\nTraining SARIMAX + PCA...")
     try:
         sarimax_pca = SARIMAXModel(model_type='pca')
-        sarimax_pca.fit(y_train, X_train)
+        sarimax_pca.fit(y_train, X_train_pca)
 
         # Forecast
-        y_pred_pca, _ = sarimax_pca.forecast(steps=len(y_test), exog_future=X_test)
+        y_pred_pca, _ = sarimax_pca.forecast(steps=len(y_test), exog_future=X_test_pca)
         y_pred_pca = y_pred_pca.iloc[:len(y_test)]
 
         # Evaluate
@@ -231,16 +239,11 @@ def train_models(
     # 3. SARIMAX + PLS
     logger.info("\nTraining SARIMAX + PLS...")
     try:
-        # Apply PLS with target
-        X_pls, pls_model = feature_engineer.apply_pls(X_pca, y, fit=True)
-        X_pls_train = X_pls.loc[y_train.index]
-        X_pls_test = X_pls.loc[y_test.index]
-
         sarimax_pls = SARIMAXModel(model_type='pls')
-        sarimax_pls.fit(y_train, X_pls_train)
+        sarimax_pls.fit(y_train, X_train_pls)
 
         # Forecast
-        y_pred_pls, _ = sarimax_pls.forecast(steps=len(y_test), exog_future=X_pls_test)
+        y_pred_pls, _ = sarimax_pls.forecast(steps=len(y_test), exog_future=X_test_pls)
         y_pred_pls = y_pred_pls.iloc[:len(y_test)]
 
         # Evaluate
@@ -272,10 +275,11 @@ def main():
         y, X_gt = load_and_prepare_data()
 
         # Engineer features
-        X_pca, feature_engineer = engineer_features(X_gt)
+        # PCA and PLS are now fitted inside train_models, after the split
+        feature_engineer = FeatureEngineer()
 
         # Train models
-        models, selector = train_models(y, X_pca, feature_engineer)
+        models, selector = train_models(y, X_gt, feature_engineer)
 
         # Select best model
         logger.info("\n" + "=" * 80)
@@ -283,7 +287,7 @@ def main():
         logger.info("=" * 80)
 
         best_model_name, best_metrics = selector.select_best()
-        logger.info(f"\n✓ Best Model: {best_model_name}")
+        logger.info(f"\nOK Best Model: {best_model_name}")
         logger.info(f"  RMSE: {best_metrics['rmse']:.4f}")
         logger.info(f"  MAE: {best_metrics['mae']:.4f}")
         logger.info(f"  MAPE: {best_metrics['mape']:.2f}%")
@@ -307,7 +311,7 @@ def main():
         save_json(selection_summary, "outputs/model_selection_results.json")
 
         logger.info("\n" + "=" * 80)
-        logger.info("✓ TRAINING PIPELINE COMPLETE")
+        logger.info("OK TRAINING PIPELINE COMPLETE")
         logger.info("=" * 80 + "\n")
 
         return True

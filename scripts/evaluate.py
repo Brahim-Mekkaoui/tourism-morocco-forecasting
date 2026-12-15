@@ -79,15 +79,18 @@ def main():
         # Engineer features
         logger.info("\nEngineering features...")
         gt_features = GoogleTrendsFeatures()
-        X_pca, pca_model = FeatureEngineer().apply_pca(gt_aligned, fit=True)
 
-        # Split data
+        # Split data first, then fit PCA on the training period only
         logger.info("\nSplitting data...")
         split_idx = int(len(arrivals_aligned) * 0.8)
         y_train = arrivals_aligned.iloc[:split_idx]
         y_test = arrivals_aligned.iloc[split_idx:]
-        X_train = X_pca.iloc[:split_idx]
-        X_test = X_pca.iloc[split_idx:]
+        gt_train = gt_aligned.iloc[:split_idx]
+        gt_test = gt_aligned.iloc[split_idx:]
+
+        fe_pca = FeatureEngineer()
+        X_train, _ = fe_pca.apply_pca(gt_train, fit=True)
+        X_test, _ = fe_pca.apply_pca(gt_test, fit=False)
 
         logger.info(f"Train: {len(y_train)}, Test: {len(y_test)}")
 
@@ -130,10 +133,10 @@ def main():
         # SARIMAX+PLS
         logger.info("\nSARIMAX+PLS Evaluation...")
         try:
+            # PLS fitted on the raw terms and the training target only
             fe = FeatureEngineer()
-            X_pls, pls_model = fe.apply_pls(X_pca, arrivals_aligned, fit=True)
-            X_pls_train = X_pls.iloc[:split_idx]
-            X_pls_test = X_pls.iloc[split_idx:]
+            X_pls_train, _ = fe.apply_pls(gt_train, y_train, fit=True)
+            X_pls_test, _ = fe.apply_pls(gt_test, None, fit=False)
 
             sarimax_pls = SARIMAXModel(model_type='pls')
             sarimax_pls.fit(y_train, X_pls_train)

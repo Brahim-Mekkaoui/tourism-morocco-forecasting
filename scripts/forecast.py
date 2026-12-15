@@ -122,9 +122,11 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
     # Exogenous features for SARIMAX models
     X_hist = None
     if model_type is not None:
-        X_hist, _ = feature_engineer.apply_pca(X_gt, fit=False)
-        if model_type == 'pls':
-            X_hist, _ = feature_engineer.apply_pls(X_hist, None, fit=False)
+        # Same transform as in training: PCA on the raw terms, or PLS on the raw terms
+        if model_type == 'pca':
+            X_hist, _ = feature_engineer.apply_pca(X_gt, fit=False)
+        else:
+            X_hist, _ = feature_engineer.apply_pls(X_gt, None, fit=False)
 
     # Models were fitted on the training window only: re-apply the fitted
     # parameters to the full history so forecasts start after the latest month

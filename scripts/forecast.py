@@ -106,7 +106,7 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
             best_model = SARIMAModel.load(path)
         else:
             best_model = SARIMAXModel.load(path, model_type=model_type)
-        logger.info(f"✓ Loaded {model_name}")
+        logger.info(f"OK Loaded {model_name}")
     except Exception as e:
         logger.error(f"Could not load {model_name}: {e}")
         return False
@@ -115,7 +115,7 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
     feature_engineer = FeatureEngineer()
     try:
         feature_engineer.load_transformers("models")
-        logger.info("✓ Loaded feature transformers")
+        logger.info("OK Loaded feature transformers")
     except Exception as e:
         logger.warning(f"Could not load feature transformers: {e}")
 
@@ -161,19 +161,19 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
                 'index': forecast.index.strftime('%Y-%m-%d').tolist()
             }
 
-            logger.info(f"  ✓ Forecast generated")
+            logger.info(f"  OK Forecast generated")
             logger.info(f"    Mean: {forecast.mean():.2f}")
             logger.info(f"    Min: {forecast.min():.2f}, Max: {forecast.max():.2f}")
 
         except Exception as e:
-            logger.error(f"  ✗ Error generating {horizon}-month forecast: {e}")
+            logger.error(f"  FAILED Error generating {horizon}-month forecast: {e}")
 
     # Save results
     logger.info("\nSaving results...")
 
     # Save to JSON
     save_json(results, f"{output_dir}/forecasts.json")
-    logger.info(f"✓ Forecasts saved to {output_dir}/forecasts.json")
+    logger.info(f"OK Forecasts saved to {output_dir}/forecasts.json")
 
     # Create summary table
     forecast_summary = []
@@ -189,7 +189,7 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
 
     forecast_df = pd.DataFrame(forecast_summary)
     save_csv(forecast_df, f"{output_dir}/forecast_summary.csv")
-    logger.info(f"✓ Summary saved to {output_dir}/forecast_summary.csv")
+    logger.info(f"OK Summary saved to {output_dir}/forecast_summary.csv")
 
     # Create visualization
     logger.info("\nGenerating visualizations...")
@@ -225,12 +225,12 @@ def generate_forecasts(y, X_gt, horizons=[1, 3, 6, 12], output_dir="outputs"):
 
                 plotter.save_figure(fig, f"{output_dir}/forecast_{horizon}m.png")
 
-        logger.info("✓ Visualizations saved")
+        logger.info("OK Visualizations saved")
     except Exception as e:
         logger.warning(f"Could not generate visualizations: {e}")
 
     logger.info("\n" + "=" * 80)
-    logger.info("✓ FORECASTING COMPLETE")
+    logger.info("OK FORECASTING COMPLETE")
     logger.info("=" * 80)
 
     return True

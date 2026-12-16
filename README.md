@@ -25,6 +25,20 @@ Monthly forecasting of tourist arrivals in Morocco with SARIMA, and with SARIMAX
 - **Nowcasting, not pure forecasting.** On the test period, SARIMAX receives the Google Trends values observed during those months. Google Trends is available almost in real time while official statistics come later, so this measures how well search data can *nowcast* the current month. For a true 12-month forecast, the Trends components themselves would need to be forecast.
 - Test metrics are written to `outputs/model_selection_results.json`.
 
+## Results
+
+Data from 2020-01 to 2026-05 (77 months, 47 Google Trends terms). Train: first 61 months; test: last 16 months.
+
+| Model | RMSE | MAE | MAPE | R² |
+|---|---|---|---|---|
+| **SARIMA** (past arrivals only) | **144,709** | **126,971** | **8.16 %** | **0.80** |
+| SARIMAX + PLS components | 251,453 | 197,312 | 13.11 % | 0.40 |
+| SARIMAX + PCA components | 283,196 | 223,388 | 14.77 % | 0.24 |
+
+**Finding:** on this period, Google Trends did not improve the forecast. The seasonal baseline is clearly better, even though SARIMAX sees the actual search data of the test months. PLS, which picks the directions most related to arrivals, does better than PCA, but not enough to beat SARIMA. The 3 PCA components keep only 52 % of the variance of the 47 terms. Possible reasons: a short training history (61 months, including the 2020–2021 COVID break) and a monthly search signal that is noisy for the Moroccan market.
+
+Before the correction, PLS was fitted on the PCA output, which is just a rotation of the same 3 components, so SARIMAX + PCA and SARIMAX + PLS gave identical results. They now differ, as expected.
+
 ## Data
 
 The data is **not included** in this repository.

@@ -171,7 +171,7 @@ class CrisisAnalyzer:
         for crisis_name in self.CRISIS_PERIODS.keys():
             try:
                 results[crisis_name] = self.analyze_crisis_impact(data, crisis_name)
-                self.logger.info(f"✓ Analyzed {crisis_name}")
+                self.logger.info(f"OK Analyzed {crisis_name}")
             except Exception as e:
                 self.logger.error(f"Error analyzing {crisis_name}: {e}")
 

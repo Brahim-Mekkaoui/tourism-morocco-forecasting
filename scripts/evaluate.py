@@ -158,7 +158,7 @@ def main():
         save_csv(results_df, "outputs/model_evaluation_results.csv")
         save_json({k: v for k, v in results.items()}, "outputs/model_evaluation.json")
 
-        logger.info(f"\n✓ Results saved to outputs/")
+        logger.info(f"\nOK Results saved to outputs/")
         logger.info("\nModel Comparison:")
         logger.info(results_df)
 

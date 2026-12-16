@@ -34,13 +34,13 @@ def run_command(cmd, description):
     try:
         result = subprocess.run(cmd, shell=True, capture_output=False)
         if result.returncode == 0:
-            logger.info(f"✓ {description} completed successfully")
+            logger.info(f"OK {description} completed successfully")
             return True
         else:
-            logger.error(f"✗ {description} failed with exit code {result.returncode}")
+            logger.error(f"FAILED {description} failed with exit code {result.returncode}")
             return False
     except Exception as e:
-        logger.error(f"✗ Error running {description}: {e}")
+        logger.error(f"FAILED Error running {description}: {e}")
         return False
 
 
@@ -107,7 +107,7 @@ def main():
     logger.info("=" * 80)
 
     for desc, success in results:
-        status = "✓ PASSED" if success else "✗ FAILED"
+        status = "OK PASSED" if success else "FAILED FAILED"
         logger.info(f"{status}: {desc}")
 
     # Overall result
@@ -115,7 +115,7 @@ def main():
 
     logger.info("\n" + "=" * 80)
     if all_passed:
-        logger.info("✓ PIPELINE COMPLETED SUCCESSFULLY")
+        logger.info("OK PIPELINE COMPLETED SUCCESSFULLY")
         logger.info("=" * 80)
         logger.info("\nGenerated files:")
         logger.info("  - models/: Trained model files")
@@ -127,7 +127,7 @@ def main():
         logger.info("  3. Open outputs/Tourism_Morocco_Report.docx for final report")
         logger.info("  4. Run 'streamlit run app/dashboard.py' to launch interactive dashboard")
     else:
-        logger.error("✗ PIPELINE FAILED")
+        logger.error("FAILED PIPELINE FAILED")
         logger.error("=" * 80)
 
     logger.info(f"\nCompleted at: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}\n")

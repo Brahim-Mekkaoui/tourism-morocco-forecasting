@@ -202,7 +202,7 @@ class NowcastingEngine:
         }
 
         self.latest_nowcast = nowcast
-        logger.info(f"✓ Nowcast generated: {nowcast_value:.2f}")
+        logger.info(f"OK Nowcast generated: {nowcast_value:.2f}")
 
         return nowcast
 

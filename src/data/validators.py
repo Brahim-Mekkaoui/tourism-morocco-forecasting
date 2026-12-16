@@ -84,9 +84,9 @@ class DataValidator:
         }
 
         if all_passed:
-            self.logger.info(f"✓ {name} validation passed")
+            self.logger.info(f"OK {name} validation passed")
         else:
-            self.logger.error(f"✗ {name} validation failed: {checks}")
+            self.logger.error(f"FAILED {name} validation failed: {checks}")
 
         return all_passed
 
@@ -143,9 +143,9 @@ class DataValidator:
         }
 
         if all_passed:
-            self.logger.info(f"✓ {name} temporal validation passed")
+            self.logger.info(f"OK {name} temporal validation passed")
         else:
-            self.logger.error(f"✗ {name} temporal validation failed: {checks}")
+            self.logger.error(f"FAILED {name} temporal validation failed: {checks}")
 
         return all_passed
 
@@ -189,9 +189,9 @@ class DataValidator:
         }
 
         if all_passed:
-            self.logger.info(f"✓ {name} numeric ranges validation passed")
+            self.logger.info(f"OK {name} numeric ranges validation passed")
         else:
-            self.logger.error(f"✗ {name} numeric ranges validation failed")
+            self.logger.error(f"FAILED {name} numeric ranges validation failed")
 
         return all_passed
 
@@ -247,9 +247,9 @@ class DataValidator:
         }
 
         if all_passed:
-            self.logger.info(f"✓ {name} leakage validation passed")
+            self.logger.info(f"OK {name} leakage validation passed")
         else:
-            self.logger.error(f"✗ {name} leakage validation failed: {checks}")
+            self.logger.error(f"FAILED {name} leakage validation failed: {checks}")
 
         return all_passed
 

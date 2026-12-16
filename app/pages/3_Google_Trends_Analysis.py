@@ -15,6 +15,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import ensure_data_loaded
+
 from src.logger import get_logger
 
 logger = get_logger(__name__)
@@ -28,8 +30,7 @@ def main():
     st.markdown("Search trend indicators and correlation with tourism metrics")
 
     # Load data
-    if 'google_trends' not in st.session_state:
-        st.error("Google Trends data not loaded.")
+    if not ensure_data_loaded():
         return
 
     google_trends = st.session_state.google_trends

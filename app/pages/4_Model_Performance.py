@@ -15,6 +15,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import OUTPUTS_DIR
+
 
 def main():
     """Main page content."""
@@ -24,7 +26,7 @@ def main():
     st.markdown("Comparison of forecasting models and their metrics")
 
     # Load evaluation results
-    eval_file = Path("outputs/model_evaluation.json")
+    eval_file = OUTPUTS_DIR / "model_evaluation.json"
 
     if not eval_file.exists():
         st.warning("Model evaluation results not found. Please run scripts/evaluate.py first.")

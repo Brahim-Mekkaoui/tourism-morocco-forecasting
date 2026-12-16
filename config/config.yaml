@@ -37,6 +37,11 @@ google_trends:
     retry_delay: 2
     timeout: 30
 
+  # Use cache/google_trends.csv when it exists instead of calling the API
+  # (avoids rate limits on Streamlit Community Cloud).
+  # Set to false to force a refresh from Google Trends.
+  prefer_cache: true
+
   # Feature Engineering
   normalization: "minmax"  # minmax or zscore
   smoothing:

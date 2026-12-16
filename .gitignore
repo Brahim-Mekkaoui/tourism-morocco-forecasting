@@ -123,10 +123,13 @@ dmypy.json
 .pyre/
 
 # Project specific
-cache/
+# Data needed by the deployed dashboard (Streamlit Community Cloud) is
+# committed: data/manar/*.xlsx, cache/google_trends.csv and outputs/*.json
+cache/*
+!cache/google_trends.csv
 logs/
-outputs/
-data/manar/*.xlsx
+outputs/*
+!outputs/*.json
 data/raw/
 data/processed/
 models/*.pkl
@@ -141,5 +144,5 @@ models/*.joblib
 *.swo
 *~
 
-# Streamlit
-.streamlit/
+# Streamlit (config.toml is committed, secrets are not)
+.streamlit/secrets.toml

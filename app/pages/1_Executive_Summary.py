@@ -16,6 +16,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
+from app.data_access import ensure_data_loaded
+
 from src.config import get_config
 from src.logger import get_logger
 
@@ -42,8 +44,7 @@ def main():
     st.markdown("High-level KPIs and overview of tourism performance")
 
     # Load data
-    if 'manar_data' not in st.session_state:
-        st.error("Data not loaded. Please reload the main dashboard.")
+    if not ensure_data_loaded():
         return
 
     manar_data = st.session_state.manar_data

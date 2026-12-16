@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from src.config import get_config
 from src.logger import get_logger
-from src.data.loaders import DataLoader
+from app.data_access import ensure_data_loaded
 
 logger = get_logger(__name__)
 
@@ -60,18 +60,6 @@ st.markdown("""
     """, unsafe_allow_html=True)
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def load_data():
-    """Load data from files (cached for an hour to avoid Google Trends rate limits)."""
-    try:
-        data_loader = DataLoader()
-        manar_data, google_trends = data_loader.load_all_data()
-        return manar_data, google_trends
-    except Exception as e:
-        st.error(f"Error loading data: {e}")
-        return None, None
-
-
 def main():
     """Main dashboard application."""
 
@@ -107,16 +95,11 @@ def main():
     **Date**: 2026-10-06
     """)
 
-    # Load data
-    with st.spinner("Loading data..."):
-        manar_data, google_trends = load_data()
-
-    if manar_data is None or google_trends is None:
+    # Load data (cached; also loaded on demand by every page)
+    if not ensure_data_loaded():
         st.stop()
 
-    # Store in session
-    st.session_state.manar_data = manar_data
-    st.session_state.google_trends = google_trends
+    manar_data = st.session_state.manar_data
 
     # Main title
     st.title("🏨 Tourism Morocco Forecasting & Intelligence Dashboard")

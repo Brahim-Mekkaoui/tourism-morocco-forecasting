@@ -1,0 +1,47 @@
+{
+  "best_model": "SARIMA",
+  "metrics": {
+    "rmse": 144709.35145575425,
+    "mae": 126970.84508263374,
+    "mape": 8.163021566583742,
+    "r2": 0.8016269801816336,
+    "n": 16
+  },
+  "all_models": [
+    "SARIMA",
+    "SARIMAX+PCA",
+    "SARIMAX+PLS"
+  ],
+  "comparison": {
+    "rmse": {
+      "SARIMA": 144709.35145575425,
+      "SARIMAX+PLS": 251453.3998757159,
+      "SARIMAX+PCA": 283195.72430562164
+    },
+    "mae": {
+      "SARIMA": 126970.84508263374,
+      "SARIMAX+PLS": 197311.7172349415,
+      "SARIMAX+PCA": 223388.22159345876
+    },
+    "mape": {
+      "SARIMA": 8.163021566583742,
+      "SARIMAX+PLS": 13.113580550288967,
+      "SARIMAX+PCA": 14.772297797921585
+    },
+    "r2": {
+      "SARIMA": 0.8016269801816336,
+      "SARIMAX+PLS": 0.40103087779278634,
+      "SARIMAX+PCA": 0.24026384502440146
+    },
+    "n": {
+      "SARIMA": 16.0,
+      "SARIMAX+PLS": 16.0,
+      "SARIMAX+PCA": 16.0
+    }
+  },
+  "selection_criteria": [
+    "rmse",
+    "mae",
+    "mape"
+  ]
+}
